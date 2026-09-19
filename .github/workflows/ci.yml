@@ -57,8 +57,11 @@ jobs:
           if [[ -x "$HOME/isabelle/bin/isabelle" ]]; then
             echo "Using the cached distribution."
           else
-            url="https://isabelle.in.tum.de/dist/${ISABELLE_VERSION}_linux.tar.gz"
-            curl -fsSL --retry 3 "$url" -o /tmp/isabelle.tar.gz
+            # The version-pinned path, and not /dist/, which answers 301 to a
+            # plain-HTTP mirror that a runner cannot reach: the redirect is
+            # what hung this step for nine minutes and then failed it.
+            url="https://isabelle.in.tum.de/website-${ISABELLE_VERSION}/dist/${ISABELLE_VERSION}_linux.tar.gz"
+            curl -fsSL --retry 3 --connect-timeout 30 "$url" -o /tmp/isabelle.tar.gz
             mkdir -p "$HOME/isabelle"
             # The tarball unpacks into a single Isabelle<version> directory;
             # strip it so that the path is the same whatever the version is.
@@ -107,7 +110,10 @@ jobs:
       - name: Check the shell scripts
         run: |
           set -euo pipefail
-          shellcheck scripts/*.sh
+          # -x follows the `source` directives rather than reporting SC1091,
+          # and -P SCRIPTDIR resolves them from each script's own directory
+          # instead of the working directory this happens to run from.
+          shellcheck -x -P SCRIPTDIR scripts/*.sh
           for script in scripts/*.sh; do
             [[ -x "$script" ]] || { echo "error: $script is not executable" >&2; exit 1; }
           done

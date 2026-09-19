@@ -224,7 +224,7 @@ the compiler. So a regeneration is a reviewable diff. Commit `Cpc/` and the
 | `Cpc/Runtime/` | by hand and recorded syntax data | code export, CPC parser and executable runner |
 | `ROOTS` | partly the installer | the sessions this tree offers `isabelle build -D .` |
 | `scripts/` | by hand | the install and build wrappers |
-| `docs/` | by hand | notes, and [`docs/discussions.md`](docs/discussions.md) |
+| `docs/` | by hand | notes, indexed in [`docs/README.md`](docs/README.md) |
 | `test/` | by hand | executable regression tests and CPC proof examples |
 
 What we would like the compiler to generate differently, and why, is collected
@@ -298,3 +298,10 @@ development starts. They assert nothing on their own.
 - [Ethos](https://github.com/cvc5/ethos) -- Eunoia, `ethos-eoc`, and the
   `isabelle-meta` backend
 - [cvc5](https://github.com/cvc5/cvc5) -- the solver whose proofs CPC describes
+
+## Maintaining iogos
+
+How this repository is run, the footing it records, and the policy check it
+measures itself against are in
+[`docs/maintenance.md`](docs/maintenance.md). The documents under it are
+indexed in [`docs/README.md`](docs/README.md).

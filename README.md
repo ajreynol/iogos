@@ -46,10 +46,12 @@ What is *not* here, and is future work:
 - **no SMT-LIB model semantics.** Logos has one (`Cpc/SmtModel.lean`); the
   Isabelle backend does not consume the `model-smt` stage yet, so there is
   nothing here yet for the obligations to be stated against.
-- **no proof-file parser.** The Lean checker accepts Ethos s-expression proof
-  files; here a proof is applied as a `CCmdList` term inside Isabelle.
-- **no executable, no regression suite**, and no cut-down `CpcMini`-style
-  session for developing proofs against.
+- **no cut-down `CpcMini`-style session** for developing proofs against.
+
+The command-line reader and runner live in `Cpc/Runtime/`. They accept CPC
+s-expression proofs and execute Standard ML exported from `Cpc_Checker.thy`.
+The reader is handwritten and unverified. `test/checker.py` exercises the
+executable's acceptance, rejection, input errors and fuel exhaustion.
 
 ## Requirements
 
@@ -58,11 +60,61 @@ What is *not* here, and is future work:
   only to build one.
 - An **Ethos checkout** with `ethos-eoc` built, to regenerate the calculus. See
   [Receiving a generated calculus](#receiving-a-generated-calculus).
+- **Python 3, `g++`, and the GMP development library**, to build the executable.
+  Poly/ML is included in the Isabelle distribution. Ethos and Lean are not
+  needed to build the committed checker.
 
 The scripts find Isabelle through `$ISABELLE`, then `isabelle` on `PATH`, then
 `~/isabelle/bin/isabelle`.
 
+For a fresh Linux installation (Ubuntu/Debian):
+
+```bash
+sudo apt-get install python3 g++ libgmp-dev curl
+curl -fL https://isabelle.in.tum.de/website-Isabelle2025-2/dist/Isabelle2025-2_linux.tar.gz -o /tmp/Isabelle2025-2_linux.tar.gz
+mkdir -p "$HOME/opt"
+tar -xzf /tmp/Isabelle2025-2_linux.tar.gz -C "$HOME/opt"
+export ISABELLE="$HOME/opt/Isabelle2025-2/bin/isabelle"
+```
+
+Then run the build commands below from this checkout.
+
 ## Building
+
+Build the command-line checker:
+
+```bash
+scripts/build-checker.sh
+build/iogos test/cpc/contradiction.cpc
+python3 test/checker.py
+```
+
+The build compiles the generated `Cpc` session, exports its checker through
+`Cpc_Runtime`, and links `build/iogos` with Isabelle's bundled Poly/ML. Generated
+code, session exports and the executable belong in the ignored `build/`
+directory. A successful build replaces the executable; a failed build leaves
+the previous executable in place. The native core is cached by the exported
+source and Poly/ML binary hashes, so changes to the reader only rebuild the
+frontend.
+
+The export uses `Cpc/Runtime/Compact_Cases.ML` to combine disjoint failure
+patterns before ML serialization. This avoids enumerating every unsuccessful
+constructor combination. Its finite-model regression checks run during the
+export; the generated CPC definitions are unchanged.
+
+The first full `Cpc` build on the development machine took about 14 minutes
+with one build job and two ML threads. `/usr/bin/time` reported a maximum
+resident set size of approximately 7.4 GiB. Later builds reuse the session
+image. `scripts/build-checker.sh` uses those job and thread limits by default;
+extra arguments are passed to `isabelle build`.
+
+The runtime export took another five minutes. Compacting the failure patterns
+reduced the exported ML from 106 MiB to 4 MiB; the resulting executable is
+about 6 MiB. A rebuild with both caches populated took four seconds. The
+executable passes all 30 local regression tests and all 14 s-expression CPC
+examples in the referenced Logos checkout.
+
+To build all registered Isabelle sessions, including the soundness placeholder:
 
 ```bash
 scripts/build.sh
@@ -78,6 +130,34 @@ scripts/build.sh -j 2 -o threads=2
 Building the full CPC session is substantial; bounding the job and thread
 counts is worthwhile on a machine with limited memory.
 
+## Running the executable
+
+```bash
+build/iogos proof.cpc
+build/iogos --fuel 20000 proof.cpc
+cat proof.cpc | build/iogos -
+```
+
+The default fuel is 10000. The executable prints `accepted` (exit 0) or
+`rejected` (exit 1). Input errors and exhausted fuel go to stderr with exit 2;
+exhaustion is never acceptance. `accepted` means this generated checker
+accepted a refutation of the file's assumptions. It does not supply a
+soundness theorem or compare those assumptions with a separate SMT-LIB input.
+
+The parser reads declarations, definitions, `let`, indexed operators, literals,
+non-parametric datatype declarations, `assume`, `assume-push`, `step` and
+`step-pop`. Named premises are resolved against the current proof scope.
+Printed step conclusions are redundant: the checker recomputes them from the
+rule and premises. `include` and `reference` do not read other files; the
+compiled CPC signature supplies the rules and operators. Unsupported syntax
+is reported as an input error.
+
+[`test/cpc/`](test/cpc/) contains small examples. The syntax table in
+`Cpc/Runtime/syntax.json` records the CPC operator spellings and rules; its
+provenance is included in the file. Each executable build binds that table to
+the constructors in the committed Isabelle theory and fails if a recorded
+constructor is missing.
+
 ## Receiving a generated calculus
 
 The calculus is installed by `tools/eoc/cpc/install_iogos` in the Ethos
@@ -89,8 +169,9 @@ scripts/install.sh
 ```
 
 This wrapper requires an Ethos revision containing `tools/eoc/cpc/install_iogos`
-(for example, `bdc22f81`). The current local Ethos checkout no longer contains
-the CPC wrappers. Building the committed theories does not need the installer.
+(for example, `bdc22f81` on the `ethosEoc3` development branch). The installer
+and Isabelle backend are not present in every Ethos branch. Building the
+committed theories does not need the installer.
 
 The wrapper points the installer at this repository and otherwise stays out of
 the way; every `EOC_*` setting the installer documents still applies. The ones
@@ -140,9 +221,11 @@ the compiler. So a regeneration is a reviewable diff. Commit `Cpc/` and the
 | `Cpc/` | generated and by hand | the CPC checker, obligations and soundness development |
 | `Cpc/ROOT`, `Cpc/*.thy` | `scripts/install.sh` | the generated checker session |
 | `Cpc/Soundness/` | by hand | the soundness session over the generated checker |
+| `Cpc/Runtime/` | by hand and recorded syntax data | code export, CPC parser and executable runner |
 | `ROOTS` | partly the installer | the sessions this tree offers `isabelle build -D .` |
 | `scripts/` | by hand | the install and build wrappers |
 | `docs/` | by hand | notes, and [`docs/discussions.md`](docs/discussions.md) |
+| `test/` | by hand | executable regression tests and CPC proof examples |
 
 What we would like the compiler to generate differently, and why, is collected
 in [`docs/discussions.md`](docs/discussions.md). The largest item is that the
@@ -152,8 +235,9 @@ module per rule.
 `Cpc/` contains one feature: the checker and the development of its soundness.
 Generated files stay at its top level; handwritten theories belong in
 `Cpc/Soundness/`, which the installer preserves. `Soundness` remains a separate
-Isabelle session whose parent is `Cpc`, importing `Cpc.Cpc_Spec`. Both session
-directories are registered in `ROOTS`.
+Isabelle session whose parent is `Cpc`, importing `Cpc.Cpc_Spec`. The runtime
+export is another child session in `Cpc/Runtime/`. All three session directories
+are registered in `ROOTS`.
 
 ## The generated interface
 

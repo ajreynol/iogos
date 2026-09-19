@@ -1,0 +1,17 @@
+; Adapted from Logos test/regress/sexp/test-distinct-elim-simple.cpc.
+; Exercises typed argument lists and heterogeneous @list rule arguments.
+(declare-const x Int)
+(declare-const y Int)
+(declare-const z Int)
+(assume a (distinct z y x))
+(assume b (or (= z y) (= y x)))
+(step c :rule distinct-elim
+  :args ((= (distinct z y x)
+            (and (not (= z y)) (not (= z x)) (not (= y x))))))
+(step d :rule eq_resolve :premises (a c))
+(step e :rule and_elim :premises (d) :args (2))
+(step f :rule and_elim :premises (d) :args (0))
+(step g :rule cnf_or_pos :args ((or (= z y) (= y x))))
+(step h :rule chain_resolution :premises (g f e)
+  :args ((@list true true) (@list (= z y) (= y x))))
+(step contradiction :rule contra :premises (b h))

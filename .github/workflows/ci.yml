@@ -78,12 +78,20 @@ jobs:
           restore-keys: |
             isabelle-heaps-${{ runner.os }}-${{ env.ISABELLE_VERSION }}-
 
-      - name: Build every registered session
+      - name: Install native build dependencies
+        if: steps.calculus.outputs.installed == 'true'
+        run: sudo apt-get update && sudo apt-get install -y g++ libgmp-dev python3
+
+      - name: Build the CPC executable
         if: steps.calculus.outputs.installed == 'true'
         # Bounded rather than left to the runner: the generated checker has
         # large datatypes, and the default parallelism exhausts the memory of a
         # standard runner.
-        run: bash scripts/build.sh -j 2 -o threads=2
+        run: bash scripts/build-checker.sh -j 1 -o threads=2
+
+      - name: Test the CPC executable
+        if: steps.calculus.outputs.installed == 'true'
+        run: python3 test/checker.py
 
   scripts:
     name: scripts

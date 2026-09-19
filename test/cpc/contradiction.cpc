@@ -1,0 +1,5 @@
+; A direct contradiction with named premises.
+(declare-const p Bool)
+(assume a p)
+(assume b (not p))
+(step contradiction :rule contra :premises (a b))

@@ -1,0 +1,8 @@
+session Cpc_Runtime = Cpc +
+  options [document = false]
+  sessions
+    "HOL-Library"
+  theories
+    Runtime_Export
+  export_files (in "../../build") [2]
+    "*:code/cpc.ML"

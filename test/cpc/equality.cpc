@@ -1,0 +1,7 @@
+; The premises of symm and contra depend on their order in the proof stack.
+(declare-const x Int)
+(declare-const y Int)
+(assume a (= y x))
+(assume b (not (= x y)))
+(step c :rule symm :premises (a))
+(step contradiction :rule contra :premises (c b))

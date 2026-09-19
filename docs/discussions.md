@@ -243,15 +243,78 @@ induction over `Term` gets simpler. Filed as a question rather than a demand:
 we do not know what the reference-by-name form would cost elsewhere in the
 compiler, and this may not be worth it.
 
+## 7. Generate and install the CPC proof-file parser
+
+**Status:** `open`
+
+The executable now accepts CPC s-expression proof files, but its parser is
+handwritten in `Cpc/Runtime/Sexp.ML` and `Cpc/Runtime/Parser.ML`. The operator
+and rule table in `Cpc/Runtime/syntax.json` was adapted from Logos's generated
+parser. `generate_syntax.py` binds that table to the Isabelle-exported
+constructors; it does not derive the syntax from the EO signature. Regenerating
+the checker therefore leaves a separately maintained parser configuration,
+which can drift when the signature changes.
+
+**Request.** Make `isabelle-meta` emit a usable CPC proof-file parser alongside
+the checker, from the same signature and compiler invocation. The compiler
+should supply the complete parser entry point and its support files. A shared,
+calculus-independent s-expression reader is fine; the calculus-specific
+configuration must be generated, with no table copied from the Lean backend
+or maintained by hand in iogos.
+
+The generated configuration needs operator spellings, overloads, index and
+argument arities, associativity, chainable and argument-list expansion, nil
+terms, literal conversions, and rule names mapped to checker constructors.
+In particular, `@list` has its own fixed nil term, while operators such as
+`@@TypedList.cons` choose a terminator from the element type. Bindings must
+also survive Isabelle's ML name serialization and the chunked `UserOp` and
+`CRule` datatypes. Use stable exported bindings or explicit code identifiers,
+rather than asking the consumer to guess constructor names.
+
+The parser should cover the commands the current executable handles:
+declarations, definitions, `let`, indexed operators, literals, non-parametric
+datatypes, `assume`, `assume-push`, `step`, and `step-pop`. Resolve named
+premises against the current scope and return the checker's `CArgList` and
+`CCmdList` inputs, with explicit input errors. The runtime should continue to
+delegate rule execution and the final refutation decision to the exported
+checker. This request is about executable generation, not a parser soundness
+proof.
+
+**Proposed installation layout.** Extend Ethos's
+`tools/eoc/cpc/install_iogos`, invoked locally through `scripts/install.sh`,
+to install the generated parser under `$IOGOS_DIR/Cpc/Parser/`:
+
+| Destination in iogos | Contents |
+| --- | --- |
+| `Cpc/Parser/Syntax.ML` | generated CPC operator, literal, and rule bindings |
+| `Cpc/Parser/Parser.ML` | parser entry point configured for the generated checker |
+| `Cpc/Parser/Sexp.ML` | shared reader support shipped by the compiler |
+
+These names describe the intended interface; equivalent generated modules are
+fine. Keep this directory entirely installer-owned, with generation banners
+recording compiler and signature provenance. Generate the checker and parser
+before copying either, so a generation failure leaves the installed pair
+intact. Reinstallation should replace only the generated artifacts and
+preserve `Cpc/Runtime/`, `Cpc/Soundness/`, and the existing `ROOTS` entries.
+ML support files alone need no new Isabelle session; if binding theories are
+needed, install and register them as part of the generated output too.
+
+Once this lands, iogos's native build should compile the installed parser
+after `build/cpc.ML` and before `Cpc/Runtime/Main.ML`. Retire the local
+`syntax.json`, `generate_syntax.py`, and handwritten parser copies when that
+path works. The CLI, code-export integration, native build helper, and
+regression tests remain maintained here. Validate the transition with
+`scripts/build-checker.sh` and `python3 test/checker.py`, including the
+`distinct`/`@list` example, bad premises, scope errors, and fuel exhaustion.
+
 ## Not requests: what iogos does itself
 
 Recorded so that nobody files them upstream by mistake.
 
-- **Executable smoke tests.** Nothing in the installed session evaluates the
-  checker on a single proof, so a generator bug producing a well-typed but
-  wrong checker builds green. Ethos has `tools/eoc/test/isabelle_smoke.thy` for
-  its own test signature; the CPC equivalent belongs here, in a handwritten
-  session under `Cpc/`, separate from its generated top-level files.
+- **Executable smoke tests.** `test/checker.py` exercises the native executable
+  exported by `Cpc/Runtime/`, including acceptance, rejection, parser errors and
+  fuel exhaustion. These tests belong here, separate from the generated
+  top-level theory files. They test examples, not the checker's soundness.
 - **The soundness development.** `Cpc/Soundness/`, once request 3 settles what it
   is developing against.
 - **Build resources.** Timeouts, job and thread counts, and whether CI can host

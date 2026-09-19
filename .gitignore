@@ -3,6 +3,11 @@
 heaps/
 browser_info/
 output/
+build/
+
+# Python build helpers and executable regression tests.
+__pycache__/
+*.pyc
 
 # Local Isabelle/jEdit state, when ISABELLE_HOME_USER points into the tree.
 .isabelle/

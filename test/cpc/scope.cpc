@@ -1,0 +1,6 @@
+; Discharge a temporary assumption with step-pop.
+(declare-const p Bool)
+(assume a (not (=> p p)))
+(assume-push local p)
+(step-pop identity :rule scope :premises (local))
+(step contradiction :rule contra :premises (identity a))

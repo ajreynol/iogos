@@ -10,10 +10,15 @@ CHECKER = ROOT / 'build/iogos'
 
 
 class CheckerTests(unittest.TestCase):
-    def check(self, proof, status=0, word='accepted', fuel=10000):
+    def check(self, proof, status=0, word='correct', fuel=10000):
         run = subprocess.run([str(CHECKER), '--fuel', str(fuel), '-'],
                              input=proof, text=True, capture_output=True, timeout=30)
         self.assertEqual(run.returncode, status, run.stdout + run.stderr)
+        self.assertEqual(run.stdout, {0: 'correct\n', 1: '', 2: 'incomplete\n'}[status])
+        if status == 0:
+            self.assertEqual(run.stderr, '')
+        else:
+            self.assertTrue(run.stderr.startswith('Error: '), run.stderr)
         if word:
             self.assertIn(word, run.stdout + run.stderr)
         return run
@@ -23,47 +28,60 @@ class CheckerTests(unittest.TestCase):
             with self.subTest(path=path.name):
                 run = subprocess.run([str(CHECKER), str(path)], text=True,
                                      capture_output=True, timeout=30)
-                self.assertEqual((run.returncode, run.stdout), (0, 'accepted\n'), run.stderr)
+                self.assertEqual((run.returncode, run.stdout), (0, 'correct\n'), run.stderr)
 
     def test_wrong_premise(self):
         proof = (ROOT / 'test/cpc/contradiction.cpc').read_text()
-        self.check(proof.replace('(a b)', '(a a)'), 1, 'rejected')
+        self.check(proof.replace('(a b)', '(a a)'), 1, 'not a refutation')
 
     def test_reversed_premises(self):
         proof = (ROOT / 'test/cpc/contradiction.cpc').read_text()
-        self.check(proof.replace('(a b)', '(b a)'), 1, 'rejected')
+        self.check(proof.replace('(a b)', '(b a)'), 1, 'not a refutation')
 
     def test_empty(self):
-        self.check('; no contradiction\n', 1, 'rejected')
+        self.check('; no contradiction\n', 1, 'not a refutation')
 
     def test_unclosed_scope(self):
         self.check('(assume-push a true) (assume-push b (not true)) '
-                   '(step c :rule contra :premises (a b))', 1, 'rejected')
+                   '(step c :rule contra :premises (a b))', 1, 'not a refutation')
 
     def test_closed_scope_is_unavailable(self):
         self.check('(assume-push a true) (step-pop b :rule scope :premises (a)) '
-                   '(step c :rule contra :premises (a b))', 2, 'out-of-scope')
+                   '(step c :rule contra :premises (a b))', 1, 'out-of-scope')
 
     def test_budget_exhaustion(self):
         self.check((ROOT / 'test/cpc/contradiction.cpc').read_text(), 2, 'fuel exhausted', fuel=0)
 
+    def test_checker_budget_exhaustion(self):
+        self.check('; nothing to parse\n', 2, 'fuel exhausted; increase --fuel', fuel=0)
+
+    def test_parser_budget_exhaustion(self):
+        self.check('(assume a (and true false))', 2, 'fuel exhausted while reading terms', fuel=0)
+
+    def test_incomplete_verdict_follows_diagnostic(self):
+        run = subprocess.run([str(CHECKER), '--fuel', '0', '-'], input='', text=True,
+                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=30)
+        self.assertEqual(run.returncode, 2)
+        self.assertEqual(run.stdout,
+                         'Error: fuel exhausted; increase --fuel\nincomplete\n')
+
     def test_unknown_rule(self):
-        self.check('(step a :rule nonexistent)', 2, 'unknown CPC rule')
+        self.check('(step a :rule nonexistent)', 1, 'unknown CPC rule')
 
     def test_unknown_premise(self):
-        self.check('(step a :rule symm :premises (missing))', 2, 'unknown or out-of-scope')
+        self.check('(step a :rule symm :premises (missing))', 1, 'unknown or out-of-scope')
 
     def test_bad_syntax(self):
         for proof in ('(assume a true', ')', '(assume a "unclosed)',
                       '(step a :rule contra :rule contra)', '(step-pop a :rule scope)'):
             with self.subTest(proof=proof):
-                self.check(proof, 2, None)
+                self.check(proof, 1, None)
 
     def test_late_assumption(self):
-        self.check('(assume-push a true) (assume b false)', 2, 'assumption after')
+        self.check('(assume-push a true) (assume b false)', 1, 'assumption after')
 
     def test_duplicate_identifier(self):
-        self.check('(assume a true) (assume a false)', 2, 'duplicate active proof name')
+        self.check('(assume a true) (assume a false)', 1, 'duplicate active proof name')
 
     def test_quoted_identifier_and_wrapper(self):
         self.check('((declare-const |p with spaces| Bool) '
@@ -78,7 +96,7 @@ class CheckerTests(unittest.TestCase):
 
     def test_recursive_macro(self):
         self.check('(define loop ((x Bool)) (loop x)) (assume a (loop true))',
-                   2, 'recursive macro')
+                   1, 'recursive macro')
 
     def test_simultaneous_let(self):
         self.check('(declare-const x Bool) (assume a x) '
@@ -87,7 +105,7 @@ class CheckerTests(unittest.TestCase):
 
     def test_let_shadows_old_bindings(self):
         self.check('(declare-fun f (Bool) Bool) '
-                   '(assume a (let ((f false)) (f true)))', 2, 'local binding')
+                   '(assume a (let ((f false)) (f true)))', 1, 'local binding')
 
     def test_nary_conjunction(self):
         self.check('(declare-const p Bool) (declare-const q Bool) '
@@ -106,7 +124,7 @@ class CheckerTests(unittest.TestCase):
     def test_malformed_literal(self):
         for term in ('1/0', '#b02', '#xgg', '"\\u{110000}"'):
             with self.subTest(term=term):
-                self.check(f'(assume a (= {term} {term}))', 2, None)
+                self.check(f'(assume a (= {term} {term}))', 1, None)
 
     def test_arithmetic_evaluation(self):
         for expression, value in [('(- 3)', '-3'), ('(- 7 2)', '5'),
@@ -119,7 +137,7 @@ class CheckerTests(unittest.TestCase):
     def test_incorrect_evaluation(self):
         self.check('(assume a (not (= (+ 2 3) 6))) '
                    '(step b (= (+ 2 3) 6) :rule evaluate :args ((+ 2 3))) '
-                   '(step c false :rule contra :premises (b a))', 1, 'rejected')
+                   '(step c false :rule contra :premises (b a))', 1, 'not a refutation')
 
     def test_string_evaluation(self):
         self.check('(assume a (not (= (str.len (str.++ "\\u{a}" "\\u{6f}rd")) 4))) '
@@ -166,7 +184,26 @@ class CheckerTests(unittest.TestCase):
     def test_missing_file(self):
         run = subprocess.run([str(CHECKER), '/no/such/iogos-proof.cpc'],
                              capture_output=True, text=True, timeout=10)
-        self.assertEqual(run.returncode, 2)
+        self.assertEqual((run.returncode, run.stdout), (1, ''), run.stderr)
+        self.assertTrue(run.stderr.startswith('Error: '), run.stderr)
+        self.assertIn('/no/such/iogos-proof.cpc', run.stderr)
+
+    def test_invalid_options(self):
+        for args in ([], ['--unknown'], ['--fuel'], ['--fuel', '-1', '-'],
+                     ['--fuel', 'abc', '-'], ['--fuel', '1.5', '-'], ['one', 'two']):
+            with self.subTest(args=args):
+                run = subprocess.run([str(CHECKER), *args], capture_output=True,
+                                     text=True, timeout=10)
+                self.assertEqual((run.returncode, run.stdout), (1, ''), run.stderr)
+                self.assertIn('Error: ', run.stderr)
+
+    def test_help(self):
+        for flag in ('-h', '--help'):
+            with self.subTest(flag=flag):
+                run = subprocess.run([str(CHECKER), flag], capture_output=True,
+                                     text=True, timeout=10)
+                self.assertEqual((run.returncode, run.stderr), (0, ''), run.stdout)
+                self.assertIn('0 correct, 1 error, 2 incomplete', run.stdout)
 
 
 if __name__ == '__main__':

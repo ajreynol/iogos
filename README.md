@@ -138,11 +138,22 @@ build/iogos --fuel 20000 proof.cpc
 cat proof.cpc | build/iogos -
 ```
 
-The default fuel is 10000. The executable prints `accepted` (exit 0) or
-`rejected` (exit 1). Input errors and exhausted fuel go to stderr with exit 2;
-exhaustion is never acceptance. `accepted` means this generated checker
-accepted a refutation of the file's assumptions. It does not supply a
-soundness theorem or compare those assumptions with a separate SMT-LIB input.
+The default fuel is 10000. The executable reports:
+
+| Outcome | stdout | stderr | Exit status |
+| --- | --- | --- | --- |
+| Checked refutation | `correct` | empty | 0 |
+| Fuel exhausted while reading or checking | `incomplete` | `Error: fuel exhausted ...` | 2 |
+| Invalid proof, input or runtime error | empty | `Error: ...` | 1 |
+
+Diagnostics are flushed before the verdict, so `correct` or `incomplete` is
+the final line even when stdout and stderr are combined. `incomplete` means
+checking could not finish; increase `--fuel` and try again. A failed
+refutation check is an error.
+
+`correct` means this generated checker accepted a refutation of the file's
+assumptions. It does not supply a soundness theorem or compare those
+assumptions with a separate SMT-LIB input.
 
 The parser reads declarations, definitions, `let`, indexed operators, literals,
 non-parametric datatype declarations, `assume`, `assume-push`, `step` and

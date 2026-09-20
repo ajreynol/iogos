@@ -16,11 +16,21 @@ fun error message = (diagnostic message; Posix.Process.exit 0w1);
 
 fun incomplete message = (diagnostic message; report "incomplete" 0w2);
 
+(* Opening a directory succeeds on POSIX and fails on the first read, raising a
+   SysErr that carries no path where openIn would have raised IO.Io with one.
+   Attach the path here, so that every diagnostic about a proof file says which
+   file it was about. *)
 fun readFile "-" = TextIO.inputAll TextIO.stdIn
   | readFile path =
-      let val stream = TextIO.openIn path
-      in (TextIO.inputAll stream before TextIO.closeIn stream)
-        handle exn => (TextIO.closeIn stream; raise exn) end;
+      let
+        val stream = TextIO.openIn path
+        fun reraise (exn as IO.Io _) = raise exn
+          | reraise exn =
+              raise IO.Io {name = path, function = "inputAll", cause = exn}
+      in
+        (TextIO.inputAll stream before TextIO.closeIn stream)
+          handle exn => (TextIO.closeIn stream; reraise exn)
+      end;
 
 fun run args =
   let

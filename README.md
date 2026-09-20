@@ -13,7 +13,7 @@
 ## An Isabelle/HOL Proof Checker for SMT
 
 iogos is the Isabelle/HOL counterpart of
-[Logos](https://github.com/ajreynol/logos), the verified SMT proof checker
+[Logos](https://github.com/cvc5/logos), the verified SMT proof checker
 written in Lean. It holds an executable proof checker for the Cooperating Proof
 Calculus (CPC), together with the soundness scaffolding that a proof
 development about that checker starts from.
@@ -24,7 +24,10 @@ written in *Eunoia*, the logical framework of the proof checker
 *signatures*. CPC is the signature cvc5 emits its proofs in, maintained at
 https://github.com/cvc5/cvc5/blob/main/proofs/eo/cpc/Cpc.eo. The compilation is
 performed by the Eunoia compiler `ethos-eoc` and its `isabelle-meta` backend,
-documented at https://github.com/cvc5/ethos/blob/main/tools/eoc/README.md.
+documented at
+https://github.com/cvc5/ethos/blob/ethosEoc3/tools/eoc/README.md. That backend
+and its installer are on the `ethosEoc3` development branch and are in no
+release; `main` documents neither.
 
 **This repository is currently scaffolding.** The generated checker and
 obligations are committed in `Cpc/`; the handwritten soundness development in
@@ -36,22 +39,54 @@ The Isabelle backend is at its initial stage, and this repository inherits its
 boundaries. What arrives is:
 
 - an executable checker for the whole CPC signature, `Cpc_Checker.thy`;
-- one proof obligation per rule plus a soundness predicate, `Cpc_Spec.thy`.
+- one proof obligation per rule plus a soundness predicate, `Cpc_Spec.thy`;
+- the reader that turns a CPC proof file into the checker's input, in
+  `Cpc/Runtime/`.
+
+The shape it arrives in, so that a claim about the build has a scale attached:
+
+| | |
+| --- | --- |
+| `Cpc_Checker.thy` | 2.1 MB, 9,343 lines, one theory |
+| datatypes | 46 |
+| generated programs | 1,056 `primrec` |
+| proof rules | 591 |
+| lemmas in the checker | 1 |
+| `Cpc_Spec.thy` | 591 obligations, 1 lemma |
+| `sorry` / `oops` / `axiomatization` | none |
+
+**591 of the CPC signature's 593 rules are compiled, and the two that are not
+are excluded deliberately.** `trust` is declared `:sorry` — it concludes
+anything, and a checker that executed it would accept anything. `beta-reduce`
+goes with proof-level `lambda`, which the semantics the installer uses
+(`development-cpc.eos`) excludes. The Lean backend compiles the same 591, so
+the exclusion is the compiler's front end rather than a gap in this backend. A
+proof using either rule is **rejected** here, reported as an unknown rule or an
+unknown operator. Measured 2026-09-20 against the signature in a local
+`cvc5-ajr` checkout.
 
 What is *not* here, and is future work:
 
 - **no soundness proof.** `Cpc_Spec` states obligations against a supplied
   interpretation; it does not discharge them and does not assert that the
   checker is sound.
-- **no SMT-LIB model semantics.** Logos has one (`Cpc/SmtModel.lean`); the
-  Isabelle backend does not consume the `model-smt` stage yet, so there is
-  nothing here yet for the obligations to be stated against.
+- **no SMT-LIB model semantics.** Logos has one (`Cpc/SmtModel.lean`). The
+  Isabelle backend has begun consuming the `model-smt` stage behind an
+  experimental `--model-root` option, but `install_iogos` installs the checker
+  package only, so there is still nothing *here* for the obligations to be
+  stated against. Dated 2026-09-20; ethos's
+  [`tools/eoc/docs/isabelle-model.md`](https://github.com/cvc5/ethos/blob/ethosEoc3/tools/eoc/docs/isabelle-model.md)
+  is the current account and `docs/discussion.md` carries what we have asked
+  about its installed shape.
 - **no cut-down `CpcMini`-style session** for developing proofs against.
 
 The command-line reader and runner live in `Cpc/Runtime/`. They accept CPC
 s-expression proofs and execute Standard ML exported from `Cpc_Checker.thy`.
-The reader is handwritten and unverified. `test/checker.py` exercises the
-executable's acceptance, rejection, input errors and fuel exhaustion.
+The reader is generated from the signature and installed with the calculus; the
+command-line front end around it is written here. Both are **unverified**: the
+checker's acceptance is what Isabelle exported, and nothing proves that what
+the reader built is the proof the file described. `test/checker.py` exercises
+the executable's acceptance, rejection, input errors and fuel exhaustion.
 
 ## Requirements
 
@@ -111,8 +146,8 @@ extra arguments are passed to `isabelle build`.
 The runtime export took another five minutes. Compacting the failure patterns
 reduced the exported ML from 106 MiB to 4 MiB; the resulting executable is
 about 6 MiB. A rebuild with both caches populated took four seconds. The
-executable passes all 30 local regression tests and all 14 s-expression CPC
-examples in the referenced Logos checkout.
+executable passes all 37 local regression tests, and on 2026-09-20 it passed
+all 14 s-expression CPC examples in a local Logos checkout.
 
 To build all registered Isabelle sessions, including the soundness placeholder:
 
@@ -164,10 +199,10 @@ compiled CPC signature supplies the rules and operators. Unsupported syntax
 is reported as an input error.
 
 [`test/cpc/`](test/cpc/) contains small examples. The syntax table in
-`Cpc/Runtime/syntax.json` records the CPC operator spellings and rules; its
-provenance is included in the file. Each executable build binds that table to
-the constructors in the committed Isabelle theory and fails if a recorded
-constructor is missing.
+`Cpc/Runtime/syntax.json` records the CPC operator spellings and rules; it is
+generated from the Eunoia signature and says so at the top. Each executable
+build binds that table to the constructors in the committed Isabelle theory and
+fails if a recorded constructor is missing.
 
 ## Receiving a generated calculus
 
@@ -179,10 +214,12 @@ publishes into this tree. Run it through the wrapper:
 scripts/install.sh
 ```
 
-This wrapper requires an Ethos revision containing `tools/eoc/cpc/install_iogos`
-(for example, `bdc22f81` on the `ethosEoc3` development branch). The installer
-and Isabelle backend are not present in every Ethos branch. Building the
-committed theories does not need the installer.
+This wrapper requires an Ethos revision whose `tools/eoc/cpc/install_iogos`
+installs the reader alongside the checker (for example, `30ec18f0` on the
+`ethosEoc3` development branch). Earlier revisions carry an installer that
+writes the theories only, and leave whatever is in `Cpc/Runtime/` in place. The
+installer and Isabelle backend are not present in every Ethos branch. Building
+the committed theories does not need the installer.
 
 The wrapper points the installer at this repository and otherwise stays out of
 the way; every `EOC_*` setting the installer documents still applies. The ones
@@ -210,11 +247,17 @@ the previously installed calculus untouched. On success it writes:
 - `Cpc/ROOT`, declaring `session Cpc = HOL +` with `Cpc_Spec` as its theory;
 - `Cpc/Cpc_Checker.thy` and `Cpc/Cpc_Spec.thy`, each under an installation
   banner naming where it came from;
+- `Cpc/Runtime/Parser.ML`, `Cpc/Runtime/Sexp.ML`, `Cpc/Runtime/syntax.json` and
+  `Cpc/Runtime/generate_syntax.py` -- the reader and the table it is configured
+  from;
 - a `Cpc` line in `ROOTS`, added once, preserving the entries already there.
 
-Running it again replaces `Cpc/ROOT` and the top-level `.thy` files it emits.
-It preserves subdirectories, including the handwritten `Cpc/Soundness/`
-session -- see [Layout](#layout).
+Running it again replaces exactly those files. Everything else in
+`Cpc/Runtime/` is handwritten and is left alone, as is the whole of
+`Cpc/Soundness/` -- see [Layout](#layout). **Nine files share
+`Cpc/Runtime/`, four of them installer-owned**, so check for the installation
+banner before editing one: `Cpc/ROOT` and `generate_syntax.py` are replaced
+without carrying it.
 
 The generated theories contain no `sorry` and no termination axioms.
 
@@ -232,20 +275,17 @@ the compiler. So a regeneration is a reviewable diff. Commit `Cpc/` and the
 | `Cpc/` | generated and by hand | the CPC checker, obligations and soundness development |
 | `Cpc/ROOT`, `Cpc/*.thy` | `scripts/install.sh` | the generated checker session |
 | `Cpc/Soundness/` | by hand | the soundness session over the generated checker |
-| `Cpc/Runtime/` | by hand and recorded syntax data | code export, CPC parser and executable runner |
+| `Cpc/Runtime/` | partly the installer, partly by hand | the installed CPC reader and its syntax table, and the code export, command line and native build written here |
 | `ROOTS` | partly the installer | the sessions this tree offers `isabelle build -D .` |
 | `scripts/` | by hand | the install and build wrappers |
 | `docs/` | by hand | notes, indexed in [`docs/README.md`](docs/README.md) |
 | `test/` | by hand | executable regression tests and CPC proof examples |
 
-What we would like the compiler to generate differently, and why, is collected
-in [`docs/discussions.md`](docs/discussions.md). The largest item is that the
-Isabelle backend emits one 2.1 MB theory where the Lean backend emits one
-module per rule.
-
 `Cpc/` contains one feature: the checker and the development of its soundness.
-Generated files stay at its top level; handwritten theories belong in
-`Cpc/Soundness/`, which the installer preserves. `Soundness` remains a separate
+The generated theories stay at its top level and the generated reader in
+`Cpc/Runtime/`, listed under [What the run writes](#what-the-run-writes);
+handwritten theories belong in `Cpc/Soundness/`, which the installer
+preserves. `Soundness` remains a separate
 Isabelle session whose parent is `Cpc`, importing `Cpc.Cpc_Spec`. The runtime
 export is another child session in `Cpc/Runtime/`. All three session directories
 are registered in `ROOTS`.
@@ -305,12 +345,43 @@ development starts. They assert nothing on their own.
 
 ## Related
 
-- [Logos](https://github.com/ajreynol/logos) -- the Lean checker, further along
+- [Logos](https://github.com/cvc5/logos) -- the Lean checker, further along
 - [Ethos](https://github.com/cvc5/ethos) -- Eunoia, `ethos-eoc`, and the
   `isabelle-meta` backend
 - [cvc5](https://github.com/cvc5/cvc5) -- the solver whose proofs CPC describes
 
-## Maintaining iogos
+## About the name
+
+**iogos** is *Isabelle* wearing [Logos](https://github.com/cvc5/logos)'s name:
+the `L` of the Lean checker swapped for the `i` of the prover this one is
+written in. Logos is λόγος — reason, and the account you can give of it — which
+is what a proof checker is for, and this repository is the same account given
+in a different logic. The joke is that the two names differ by one letter
+because the two checkers differ by one prover: same calculus, same signature,
+same generator, different kernel.
+
+It is a poor name to search for and an easy one to mistype, which is the
+argument against it. The argument for it is that anybody who knows what Logos
+is can guess what this is, and that is most of what a name has to do here.
+
+## How this repository is maintained
+
+**Human maintainers:** [the current list in `policy.md`](https://github.com/ajreynol/kanon/blob/main/docs/policy.md#human-maintainers).
+
+**Written by AI agents, under light human supervision.** An agent working in
+this checkout writes what is here; a person directs it, reads what is
+published, and decides what is carried anywhere else. **Nothing leaves this
+repository by machine.**
+
+**What the supervision does not cover.** Nobody vets the internal design, and
+no line of the generated checker in `Cpc/` has been read by a person — it is
+2.1 MB of machine-written Isabelle, committed because that is what makes this
+tree buildable, not because it has been reviewed. The claims this page makes
+about Ethos, Logos and cvc5 are read from those trees and are the reading of
+whoever did it, correctable by the repository they are about. The checks
+described above report the properties they exercise and nothing else; in
+particular, **nothing here establishes that any proof this checker accepts is
+correct.**
 
 How this repository is run, the footing it records, and the policy check it
 measures itself against are in

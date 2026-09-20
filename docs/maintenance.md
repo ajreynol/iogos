@@ -13,6 +13,29 @@ checker has no soundness proof, so announcing membership on the README would
 oversell what is in it. The claim moves here rather than being dropped, so that
 a reader has a line to hold this repository to.
 
+## What this repository is responsible for
+
+The calculus is generated elsewhere and installed here, so the line between
+what is ours to fix and what is somebody else's to change is the first thing a
+maintainer needs. Ours:
+
+- **The command-line checker's front end.** `Cpc/Runtime/Main.ML`, the code
+  export in `Cpc/Runtime/Runtime_Export.thy`, the serializer adaptation in
+  `Cpc/Runtime/Compact_Cases.ML`, and the native build in
+  `Cpc/Runtime/build_native.py`. The reader beside them is installed; see
+  [Layout](../README.md#layout).
+- **The executable's regression tests.** `test/checker.py` exercises
+  acceptance, rejection, input errors and fuel exhaustion against the built
+  executable, and `test/build_native.py` exercises the native build itself.
+  They test examples, not the checker's soundness.
+- **The soundness development.** `Cpc/Soundness/`, once there is an
+  interpretation for its obligations to be stated against.
+- **Build resources.** Timeouts, job and thread counts, and whether CI can host
+  the build at all are ours to measure and set.
+
+What we would like generated differently belongs in
+[`discussion.md`](discussion.md) rather than being worked around here.
+
 ## The policy check
 
 [`.github/workflows/anoieu.yml`](../.github/workflows/anoieu.yml) runs the
@@ -22,8 +45,13 @@ What it reads is this tree; what it is read against is the marker above.
 | | |
 | --- | --- |
 | checker | [anoieu](https://github.com/ajreynol/anoieu), `scripts/policy_check.py` |
-| pinned revision | `6f9ee38b3c142dce22458a5ba290c062b7899aa9` |
-| policy text | [`docs/policy.md`](https://github.com/ajreynol/kanon/blob/main/docs/policy.md) in [kanon](https://github.com/ajreynol/kanon), read at commit `ec5c960a1b8fd91fe0ad7b15e9294e780deaf785` |
+| pinned revision | `662c79f90962bb4aab49ada5e44ce650caec2993` |
+| policy text | [`docs/policy.md`](https://github.com/ajreynol/kanon/blob/main/docs/policy.md) in [kanon](https://github.com/ajreynol/kanon), read at commit `8aa8311ae5` |
+
+**This repository pins a checker commit rather than naming a policy contract.**
+Both forms satisfy the policy; what differs is what may move underneath a green
+build. A pin moves when somebody here moves it, which is what a reader of a red
+build on this tree can assume.
 
 The pin is a commit and never a branch, because a run that can turn green
 without anybody committing is not evidence that a commit was good. Move it only

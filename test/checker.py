@@ -68,6 +68,18 @@ class CheckerTests(unittest.TestCase):
     def test_unknown_rule(self):
         self.check('(step a :rule nonexistent)', 1, 'unknown CPC rule')
 
+    def test_excluded_rules_are_rejected(self):
+        # `trust` is declared `:sorry` in the signature and `beta-reduce` goes
+        # with proof-level `lambda`; neither is compiled, so a proof using one
+        # must be rejected rather than accepted. See Status in README.md.
+        self.check('(declare-const p Bool) (assume a p) '
+                   '(step b false :rule trust :premises (a) :args (false))',
+                   1, 'unknown CPC rule trust')
+        self.check('(assume a (= ((lambda ((x Bool)) x) true) true)) '
+                   '(step b :rule beta-reduce '
+                   ':args ((= ((lambda ((x Bool)) x) true) true)))',
+                   1, 'unknown operator')
+
     def test_unknown_premise(self):
         self.check('(step a :rule symm :premises (missing))', 1, 'unknown or out-of-scope')
 
@@ -187,6 +199,17 @@ class CheckerTests(unittest.TestCase):
         self.assertEqual((run.returncode, run.stdout), (1, ''), run.stderr)
         self.assertTrue(run.stderr.startswith('Error: '), run.stderr)
         self.assertIn('/no/such/iogos-proof.cpc', run.stderr)
+
+    def test_unreadable_file_names_the_path(self):
+        # A directory opens and then fails on the first read, which is the one
+        # way a read error arrives without a path already attached to it.
+        for path in (ROOT / 'test/cpc', ROOT / 'test/cpc/..'):
+            with self.subTest(path=str(path)):
+                run = subprocess.run([str(CHECKER), str(path)],
+                                     capture_output=True, text=True, timeout=10)
+                self.assertEqual((run.returncode, run.stdout), (1, ''), run.stderr)
+                self.assertTrue(run.stderr.startswith('Error: '), run.stderr)
+                self.assertIn(str(path), run.stderr)
 
     def test_invalid_options(self):
         for args in ([], ['--unknown'], ['--fuel'], ['--fuel', '-1', '-'],

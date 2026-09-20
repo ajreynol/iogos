@@ -22,6 +22,24 @@ esac
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo_root="$(cd "${script_dir}/.." && pwd)"
+
+# The same guard scripts/build.sh carries, for the same reason: Cpc_Runtime is
+# registered in ROOTS whether or not a calculus is installed, so without this
+# the failure is Isabelle reporting that the parent session Cpc is unknown.
+if [[ ! -f "${repo_root}/Cpc/ROOT" ]]; then
+  cat >&2 <<'MSG'
+error: no calculus is installed; Cpc/ROOT is missing.
+
+The CPC session is generated from the Eunoia definition of the calculus by an
+Ethos checkout, not written here. Install it with:
+
+  scripts/install.sh
+
+See "Receiving a generated calculus" in README.md.
+MSG
+  exit 1
+fi
+
 # shellcheck source=isabelle-env.sh
 source "${script_dir}/isabelle-env.sh"
 isabelle="$(iogos_find_isabelle)"

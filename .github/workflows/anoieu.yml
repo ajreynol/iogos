@@ -13,7 +13,7 @@ jobs:
           # committing is not evidence that a commit was good. Bumping it is a
           # commit here, and only to a revision where anoieu's own CI is green.
           # See docs/maintenance.md.
-          ANOIEU_REV: 6f9ee38b3c142dce22458a5ba290c062b7899aa9
+          ANOIEU_REV: 662c79f90962bb4aab49ada5e44ce650caec2993
         run: |
           set -euo pipefail
           git clone --quiet --filter=blob:none --no-checkout \

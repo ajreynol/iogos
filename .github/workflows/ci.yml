@@ -85,6 +85,13 @@ jobs:
         if: steps.calculus.outputs.installed == 'true'
         run: sudo apt-get update && sudo apt-get install -y g++ libgmp-dev python3
 
+      - name: Test native builds with open stdin
+        if: steps.calculus.outputs.installed == 'true'
+        run: |
+          polyml_home="$("$HOME/isabelle/bin/isabelle" getenv -b POLYML_HOME)"
+          ml_platform="$("$HOME/isabelle/bin/isabelle" getenv -b ISABELLE_PLATFORM64)"
+          python3 test/build_native.py "$polyml_home/$ml_platform"
+
       - name: Build the CPC executable
         if: steps.calculus.outputs.installed == 'true'
         # Bounded rather than left to the runner: the generated checker has

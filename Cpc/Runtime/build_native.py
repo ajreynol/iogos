@@ -57,6 +57,8 @@ def main():
     key_file = build / 'cpc.state.sha256'
     key = digest([core, poly])
     compiler = [str(poly), '-q', '--error-exit', '--gcthreads', '2']
+    # --use enters the ML shell after loading the driver and waits for input
+    # when run from a terminal. --script exits after compilation instead.
 
     if not state.exists() or not key_file.exists() or key_file.read_text().strip() != key:
         print('Compiling the exported CPC core ...', flush=True)
@@ -64,12 +66,13 @@ def main():
         source = build / 'Compile_Core.ML'
         source.write_text(f'use {ml_string(core)};\n'
                           f'PolyML.SaveState.saveState {ml_string(pending)};\n')
-        run([*compiler, '--use', str(source)])
+        run([*compiler, '--script', str(source)])
         pending.replace(state)
         key_file.write_text(key + '\n')
     else:
         print('Reusing the compiled CPC core.', flush=True)
 
+    print('Compiling the CPC frontend ...', flush=True)
     frontend = build / 'Frontend.ML'
     frontend.write_text(''.join(path.read_text() + '\n' for path in
                                [build / 'Syntax.ML', here / 'Sexp.ML',
@@ -79,8 +82,9 @@ def main():
     driver.write_text(f'PolyML.SaveState.loadState {ml_string(state)};\n'
                       f'use {ml_string(frontend)};\n'
                       f'PolyML.export ({ml_string(obj)}, main);\n')
-    run([*compiler, '--use', str(driver)])
+    run([*compiler, '--script', str(driver)])
     pending_executable = build / 'iogos.new'
+    print('Linking the checker ...', flush=True)
     run([str(polyc), '-o', str(pending_executable), str(obj)])
     pending_executable.replace(build / 'iogos')
     print(f'Built {build / "iogos"}', flush=True)

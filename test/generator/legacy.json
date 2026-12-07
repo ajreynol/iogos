@@ -1,0 +1,31 @@
+{
+  "description": "Archived Ethos dc1678d pipeline, applied to the pinned CPC snapshot; only tmpN/patN locals alpha-renamed per declaration. Four upstream native fixes in Ethos 649c364f are recorded separately. See docs/generation.md.",
+  "programs": 1083,
+  "checker_except_native_updates": "f33dd8bfef37b01ebd91d30dba25a4e2c628fab84ad3339253cdcac63fa746ea",
+  "updated_native_programs": {
+    "p_to_bin": {
+      "legacy": "c74cb9b98337c2b348939322248f17d6a5598b4e94edcdda36909c789e93ad22",
+      "pinned": "8c2493dc60fe913cdfb7228b9eb5c622a5b75297e4fa4d1ae859ec27d7e010ad"
+    },
+    "p_extract": {
+      "legacy": "1fe797007a2d456293438ce1ba0720d5384658f47af16333e3c56232f0897879",
+      "pinned": "11e7eb7ef33e4c754cc6ddc37c3c9e61c5e7b5b81290af73627f421509017e9f"
+    },
+    "p_list_repeat": {
+      "legacy": "94e79d154e91306ed0d340650f32e808eab14dbc5d38357bf321ff83b8c64104",
+      "pinned": "33b8cffa5f094fe0fcae838cead00a60defada576ac38c064510f063f87824e9"
+    },
+    "p_pow": {
+      "legacy": "92b56079980ee7ed18505b00bc4a2007536bf46511377522744369ac55d3085f",
+      "pinned": "f0c07be8f3c9da4e197da167bb92b6dc1e9ca04d9bf67abbeaef240cc5a62183"
+    }
+  },
+  "files": {
+    "Cpc_Spec.thy": "358c6d0ec608e935f71818b6c3cc341efec9ce167833ddf3d8a8ed979fbbce63",
+    "ROOT": "811ba791a23414975e2ac05cadd90a3d62d3cdc68e44bf72d8bc38039e7e4306",
+    "Runtime/Parser.ML": "4e60327cbda913912b6862ad810ae17b8368cab14f3b2f71e1a771f3b6516892",
+    "Runtime/Sexp.ML": "be96d8f4916256b106a99b039a94c427f664fec7f8160f867981224cd457be60",
+    "Runtime/syntax.json": "227bb9ae9b39cdb280bdb314f09039b5269ff766bb847ad0bc5f8c2c84ea9547",
+    "Runtime/generate_syntax.py": "ec5ed3a617d5957fa43c145aeadf821e60f2099c57b7d1697b2b1b2f9b9d5a98"
+  }
+}

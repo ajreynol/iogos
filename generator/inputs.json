@@ -1,0 +1,17 @@
+{
+  "ethos": {
+    "repository": "https://github.com/cvc5/ethos",
+    "revision": "649c364ff1e4ec89c43dcfeacad1f2566581b5e6"
+  },
+  "cpc": {
+    "repository": "https://github.com/cvc5/logos",
+    "revision": "9bf9578590ef49e5755c85075ce9b362b170345a",
+    "path": "install/defs/Cpc.cached.eo",
+    "sha256": "4e6a9bbc599a08c7b8a4340125ecd91340402c33f65d01cdf5984ca03564d5ea"
+  },
+  "backend_origin": {
+    "repository": "https://github.com/cvc5/ethos",
+    "revision": "dc1678daa6ac1d1efc6571529860e780dbced922",
+    "path": "plugins/isabelle_meta"
+  }
+}

@@ -1,0 +1,46 @@
+; CPC configuration used by the Isabelle checker pipeline.
+; Extracted from Ethos dc1678daa6ac1d1efc6571529860e780dbced922
+; tools/eoc/semantics/development-cpc.eos. This keeps its nil predicates
+; and exclusions; no SMT model or Lean termination configuration is needed.
+; Keep these predicates stable when changing the compiler infrastructure.
+
+(define-symbol @@TypedList.cons (x xs)
+  :term none
+  :is-list-nil (@@TypedList.nil T) true)
+
+(define-symbol + (x y)
+  :is-list-nil x (eo::is_eq (eo::to_q x) 0/1))
+
+(define-symbol * (x y)
+  :is-list-nil x (eo::is_eq (eo::to_q x) 1/1))
+
+(define-symbol bvand (x y)
+  :is-list-nil x (eo::is_eq (eo::to_z (eo::not x)) 0))
+
+(define-symbol bvor (x y)
+  :is-list-nil x (eo::is_eq (eo::to_z x) 0))
+
+(define-symbol bvxor (x y)
+  :is-list-nil x (eo::is_eq (eo::to_z x) 0))
+
+(define-symbol bvadd (x y)
+  :is-list-nil x (eo::is_eq (eo::to_z x) 0))
+
+(define-symbol bvmul (x y)
+  :is-list-nil x (eo::is_eq (eo::to_z x) 1))
+
+(define-symbol str.++ (s t)
+  :is-list-nil (seq.empty T) true
+  :is-list-nil s             (eo::eq s ""))
+
+(define-symbol lambda ()
+  :exclude)
+
+(define-method $get_lambda_type :exclude)
+
+(define-method $beta_reduce_type :exclude)
+
+(define-method $beta_reduce :exclude)
+
+(define-rule beta-reduce :exclude)
+

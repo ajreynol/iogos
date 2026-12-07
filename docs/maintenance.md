@@ -15,9 +15,13 @@ a reader has a line to hold this repository to.
 
 ## What this repository is responsible for
 
-The calculus is generated elsewhere and installed here, so the line between
-what is ours to fix and what is somebody else's to change is the first thing a
-maintainer needs. Ours:
+The Isabelle backend and its installed calculus are maintained here. Ethos
+supplies the generic compiler front end at the revision we pin. Ours:
+
+- **The Isabelle generator.** `plugins/isabelle_meta/`, its build under
+  `generator/`, the pinned CPC snapshot and configuration in `generator/defs/`,
+  and `scripts/generate.py` / `scripts/install.sh`. See
+  [generation and migration checks](generation.md).
 
 - **The command-line checker's front end.** `Cpc/Runtime/Main.ML`, the code
   export in `Cpc/Runtime/Runtime_Export.thy`, the serializer adaptation in
@@ -27,14 +31,17 @@ maintainer needs. Ours:
 - **The executable's regression tests.** `test/checker.py` exercises
   acceptance, rejection, input errors and fuel exhaustion against the built
   executable, and `test/build_native.py` exercises the native build itself.
+  `test/generator.py` checks generation, installation and the archived-output
+  comparison without Isabelle.
   They test examples, not the checker's soundness.
 - **The soundness development.** `Cpc/Soundness/`, once there is an
   interpretation for its obligations to be stated against.
 - **Build resources.** Timeouts, job and thread counts, and whether CI can host
   the build at all are ours to measure and set.
 
-What we would like generated differently belongs in
-[`discussion.md`](discussion.md) rather than being worked around here.
+Changes to Isabelle generation belong here. Changes to generic Eunoia compiler
+passes belong upstream in Ethos. Historical correspondence is retained in
+[`discussion.md`](discussion.md).
 
 ## The policy check
 

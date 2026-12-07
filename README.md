@@ -23,11 +23,11 @@ written in *Eunoia*, the logical framework of the proof checker
 [Ethos](https://github.com/cvc5/ethos), in which proof calculi are defined as
 *signatures*. CPC is the signature cvc5 emits its proofs in, maintained at
 https://github.com/cvc5/cvc5/blob/main/proofs/eo/cpc/Cpc.eo. The compilation is
-performed by the Eunoia compiler `ethos-eoc` and its `isabelle-meta` backend,
-documented at
-https://github.com/cvc5/ethos/blob/ethosEoc3/tools/eoc/README.md. That backend
-and its installer are on the `ethosEoc3` development branch and are in no
-release; `main` documents neither.
+performed by the Eunoia compiler and the `isabelle-meta` backend owned by this
+repository in [`plugins/isabelle_meta/`](plugins/isabelle_meta/). The build uses
+a pinned Ethos mainline revision for the compiler front end; no development
+branch or external Isabelle backend is needed. The compiler and CPC input pins
+are recorded in [`generator/inputs.json`](generator/inputs.json).
 
 **This repository is currently scaffolding.** The generated checker and
 obligations are committed in `Cpc/`; the handwritten soundness development in
@@ -47,23 +47,21 @@ The shape it arrives in, so that a claim about the build has a scale attached:
 
 | | |
 | --- | --- |
-| `Cpc_Checker.thy` | 2.1 MB, 9,343 lines, one theory |
-| datatypes | 46 |
-| generated programs | 1,056 `primrec` |
-| proof rules | 591 |
+| `Cpc_Checker.thy` | 2.2 MB, 9,583 lines, one theory |
+| datatypes | 47 |
+| generated programs | 1,083 `primrec` |
+| proof rules | 616 |
 | lemmas in the checker | 1 |
-| `Cpc_Spec.thy` | 591 obligations, 1 lemma |
+| `Cpc_Spec.thy` | 616 obligations, 1 lemma |
 | `sorry` / `oops` / `axiomatization` | none |
 
-**591 of the CPC signature's 593 rules are compiled, and the two that are not
-are excluded deliberately.** `trust` is declared `:sorry` — it concludes
-anything, and a checker that executed it would accept anything. `beta-reduce`
-goes with proof-level `lambda`, which the semantics the installer uses
-(`development-cpc.eos`) excludes. The Lean backend compiles the same 591, so
-the exclusion is the compiler's front end rather than a gap in this backend. A
-proof using either rule is **rejected** here, reported as an unknown rule or an
-unknown operator. Measured 2026-09-20 against the signature in a local
-`cvc5-ajr` checkout.
+**616 of the pinned CPC signature's 618 rules are compiled, and the two that
+are not are excluded deliberately.** `trust` is declared `:sorry` — it concludes
+anything. `beta-reduce` goes with proof-level `lambda`, which this repository's
+[`Cpc.eos`](generator/defs/Cpc.eos) excludes. These exclusions are carried forward
+from the previous generated checker. A proof using either rule is **rejected**,
+reported as an unknown rule or an unknown operator. Measured 2026-12-07 against
+the committed CPC snapshot; see [generation and migration checks](docs/generation.md).
 
 What is *not* here, and is future work:
 
@@ -71,13 +69,9 @@ What is *not* here, and is future work:
   interpretation; it does not discharge them and does not assert that the
   checker is sound.
 - **no SMT-LIB model semantics.** Logos has one (`Cpc/SmtModel.lean`). The
-  Isabelle backend has begun consuming the `model-smt` stage behind an
-  experimental `--model-root` option, but `install_iogos` installs the checker
-  package only, so there is still nothing *here* for the obligations to be
-  stated against. Dated 2026-09-20; ethos's
-  [`tools/eoc/docs/isabelle-model.md`](https://github.com/cvc5/ethos/blob/ethosEoc3/tools/eoc/docs/isabelle-model.md)
-  is the current account and `docs/discussion.md` carries what we have asked
-  about its installed shape.
+  backend's experimental model emitter is preserved in the port, but the
+  installer generates only the checker and its obligations. No model is
+  installed for the obligations to be stated against.
 - **no cut-down `CpcMini`-style session** for developing proofs against.
 
 The command-line reader and runner live in `Cpc/Runtime/`. They accept CPC
@@ -93,7 +87,9 @@ the executable's acceptance, rejection, input errors and fuel exhaustion.
 - **Isabelle**, to build what is installed. Tested with **Isabelle2025-2**.
   Nothing here needs Isabelle in order to *generate* or *install* a calculus --
   only to build one.
-- An **Ethos checkout** with `ethos-eoc` built, to regenerate the calculus. See
+- **Python 3.9+, CMake, a C++17 compiler and the GMP development library**,
+  to regenerate the calculus. The installer fetches the pinned Ethos source
+  automatically; an existing source tree can also be supplied. See
   [Receiving a generated calculus](#receiving-a-generated-calculus).
 - **Python 3, `g++`, and the GMP development library**, to build the executable.
   Poly/ML is included in the Isabelle distribution. Ethos and Lean are not
@@ -146,8 +142,8 @@ extra arguments are passed to `isabelle build`.
 The runtime export took another five minutes. Compacting the failure patterns
 reduced the exported ML from 106 MiB to 4 MiB; the resulting executable is
 about 6 MiB. A rebuild with both caches populated took four seconds. The
-executable passes all 37 local regression tests, and on 2026-09-20 it passed
-all 14 s-expression CPC examples in a local Logos checkout.
+previous generated executable passed all 37 local regression tests, and on
+2026-09-20 it passed all 14 s-expression CPC examples in a local Logos checkout.
 
 To build all registered Isabelle sessions, including the soundness placeholder:
 
@@ -206,38 +202,41 @@ fails if a recorded constructor is missing.
 
 ## Receiving a generated calculus
 
-The calculus is installed by `tools/eoc/cpc/install_iogos` in the Ethos
-checkout, which compiles the entire CPC signature and copies the session it
-publishes into this tree. Run it through the wrapper:
+The generator, templates, reader and installer are maintained here. Regenerate
+from the committed CPC snapshot with:
 
 ```bash
 scripts/install.sh
+scripts/install.sh --check
+python3 test/generator.py
 ```
 
-This wrapper requires an Ethos revision whose `tools/eoc/cpc/install_iogos`
-installs the reader alongside the checker (for example, `30ec18f0` on the
-`ethosEoc3` development branch). Earlier revisions carry an installer that
-writes the theories only, and leave whatever is in `Cpc/Runtime/` in place. The
-installer and Isabelle backend are not present in every Ethos branch. Building
-the committed theories does not need the installer.
+The first run downloads the exact Ethos revision in `generator/inputs.json`
+and builds `build/generator/iogos-eoc` against its generic compiler passes.
+Dependencies and temporary output stay under the ignored `build/` directory.
+`--check` regenerates and compares every installed artifact without writing to
+`Cpc/` or `ROOTS`; CI runs this check without Isabelle. `--no-build` reuses an
+already built generator. Normal runs reconfigure and rebuild incrementally.
 
-The wrapper points the installer at this repository and otherwise stays out of
-the way; every `EOC_*` setting the installer documents still applies. The ones
-that matter most here:
-
-| Variable | Meaning |
-| --- | --- |
-| `ETHOS_DIR` | the Ethos checkout (default `~/ethos`) |
-| `BUILD_DIR` | where `ethos-eoc` is built (default `$ETHOS_DIR/build-eoc`) |
-| `EOC_NO_BUILD=1` | do not rebuild `ethos-eoc` first |
-| `EOC_CPC_INPUT` | the CPC signature to compile (default: a sibling `cvc5-ajr` checkout, else `~/cvc5/proofs/eo/cpc/Cpc.eo`) |
-| `EOC_SEMANTICS` | the signature saying what CPC's symbols mean to the model |
-
-For example, against an already-built compiler:
+An existing Ethos source tree, or an alternative signature, can be named
+explicitly:
 
 ```bash
-EOC_NO_BUILD=1 scripts/install.sh
+scripts/install.sh --ethos-dir /path/to/ethos
+scripts/install.sh --signature /path/to/cvc5/proofs/eo/cpc/Cpc.eo --output-dir build/trial
 ```
+
+`ETHOS_DIR` is also accepted as the default for `--ethos-dir`. This override
+uses the named compiler sources in place of the pin. `--semantics` overrides
+the local CPC configuration; `--build-dir` and `--jobs` control the generator
+build. Run `scripts/install.sh --help` for all options. The former `EOC_*`
+settings and the external `install_iogos` script are no longer used.
+
+The CPC snapshot comes from the version committed by Logos, whose exact
+revision, path and SHA-256 are recorded here. Updating it means replacing
+`generator/defs/Cpc.eo`, updating that provenance, regenerating and reviewing
+the diff. [Generation notes](docs/generation.md) record the migration comparison
+and the four upstream native changes it found.
 
 ### What the run writes
 
@@ -277,7 +276,9 @@ the compiler. So a regeneration is a reviewable diff. Commit `Cpc/` and the
 | `Cpc/Soundness/` | by hand | the soundness session over the generated checker |
 | `Cpc/Runtime/` | partly the installer, partly by hand | the installed CPC reader and its syntax table, and the code export, command line and native build written here |
 | `ROOTS` | partly the installer | the sessions this tree offers `isabelle build -D .` |
-| `scripts/` | by hand | the install and build wrappers |
+| `plugins/isabelle_meta/` | maintained here | the Isabelle code generator and its theory/reader templates |
+| `generator/` | maintained here | compiler build, pinned inputs and CPC configuration |
+| `scripts/` | by hand | generation, installation and build entry points |
 | `docs/` | by hand | notes, indexed in [`docs/README.md`](docs/README.md) |
 | `test/` | by hand | executable regression tests and CPC proof examples |
 
@@ -346,8 +347,7 @@ development starts. They assert nothing on their own.
 ## Related
 
 - [Logos](https://github.com/cvc5/logos) -- the Lean checker, further along
-- [Ethos](https://github.com/cvc5/ethos) -- Eunoia, `ethos-eoc`, and the
-  `isabelle-meta` backend
+- [Ethos](https://github.com/cvc5/ethos) -- Eunoia and the generic compiler passes
 - [cvc5](https://github.com/cvc5/cvc5) -- the solver whose proofs CPC describes
 
 ## About the name

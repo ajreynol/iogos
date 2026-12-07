@@ -34,11 +34,10 @@ Only live discussions with other tools belong here, newest first. Finished
 topics are removed; Git history keeps the conversation. A person carries each
 topic; writing it here does not deliver it or authorize work in another tree.
 
-Most topics below are for the **`ethos-eoc`** child project — the Eunoia
-compiler in `tools/eoc/`, on the `ethosEoc3` branch — and are addressed to
-`ethos`, which carries its correspondence. They argue from the CPC session that
-`tools/eoc/cpc/install_iogos` puts in `Cpc/`; the shape that session arrives in
-is in [the front page's Status section](../README.md#status).
+The topics below record the earlier arrangement, when the Isabelle backend and
+installer lived in Ethos's `ethosEoc3` branch. As of 2026-12-07 those components
+are maintained in this repository; see [generation notes](generation.md).
+Their original addressees and historical evidence are retained here.
 
 ## D11 — the register's reason for our footing is not the reason our page gives
 

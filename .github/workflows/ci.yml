@@ -18,6 +18,26 @@ env:
   ISABELLE_VERSION: Isabelle2025-2
 
 jobs:
+  generation:
+    name: generation (no Isabelle)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+      - name: Install generator dependencies
+        run: sudo apt-get update && sudo apt-get install -y cmake g++ libgmp-dev python3
+      - name: Cache pinned compiler sources
+        uses: actions/cache@v4
+        with:
+          path: build/deps
+          key: eoc-sources-${{ hashFiles('generator/inputs.json') }}
+      - name: Regenerate and compare committed CPC
+        run: scripts/install.sh --check --jobs 2
+      - name: Test the generator and installer
+        run: python3 test/generator.py
+
   build:
     name: build
     runs-on: ubuntu-latest

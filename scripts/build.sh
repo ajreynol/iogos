@@ -32,8 +32,8 @@ if [[ ! -f "${repo_root}/Cpc/ROOT" ]]; then
   cat >&2 <<'MSG'
 error: no calculus is installed; Cpc/ROOT is missing.
 
-The CPC session is generated from the Eunoia definition of the calculus by an
-Ethos checkout, not written here. Install it with:
+The CPC session is generated from the pinned Eunoia signature by this
+repository's Isabelle backend. Install it with:
 
   scripts/install.sh
 

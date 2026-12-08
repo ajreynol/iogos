@@ -22,13 +22,12 @@ supplies the generic compiler front end at the revision we pin. Ours:
   `generator/`, the pinned CPC snapshot and configuration in `generator/defs/`,
   and `scripts/generate.py` / `scripts/install.sh`. See
   [generation and migration checks](generation.md).
-
 - **The command-line checker's front end.** `Cpc/Runtime/Main.ML`, the code
   export in `Cpc/Runtime/Runtime_Export.thy`, the serializer adaptation in
   `Cpc/Runtime/Compact_Cases.ML`, and the native build in
   `Cpc/Runtime/build_native.py`. The reader beside them is installed; see
   [Layout](../README.md#layout).
-- **The executable's regression tests.** `test/checker.py` exercises
+- **The regression tests.** `test/checker.py` exercises
   acceptance, rejection, input errors and fuel exhaustion against the built
   executable, and `test/build_native.py` exercises the native build itself.
   `test/generator.py` checks generation, installation and the archived-output
@@ -42,6 +41,37 @@ supplies the generic compiler front end at the revision we pin. Ours:
 Changes to Isabelle generation belong here. Changes to generic Eunoia compiler
 passes belong upstream in Ethos. Historical correspondence is retained in
 [`discussion.md`](discussion.md).
+
+## Validation and CI
+
+For a generator or input change, run these commands; they need no Isabelle:
+
+```bash
+scripts/install.sh --check
+python3 test/generator.py
+```
+
+The first command builds the generator and checks that all committed artifacts
+match its output. The second checks the migration comparison and exercises
+generation and installation. After an intentional output change, regenerate
+with `scripts/install.sh` before checking; the
+[input-update workflow](generation.md#updating-the-inputs) describes the review
+and fixture updates involved.
+
+[`.github/workflows/ci.yml`](../.github/workflows/ci.yml) has independent jobs:
+
+| Job | Coverage |
+| --- | --- |
+| `generation (no Isabelle)` | Builds the pinned compiler, checks regeneration and runs `test/generator.py` |
+| `build` | Uses Isabelle2025-2 to build `Cpc_Runtime` and `build/iogos`, tests native compilation and runs `test/checker.py` |
+| `scripts` | Runs ShellCheck, checks shell-script executable permissions and checks the `Cpc` registration in `ROOTS` |
+
+The generation job uses no Isabelle distribution. The build job installs or
+restores one; it does not build the separate `Soundness` session. To build all
+registered sessions locally, use `scripts/build.sh`. These are checks configured
+in CI, not a claim that the current commit has passed a hosted run. Historical
+build measurements and the scope of the generator migration are recorded in
+the [README](../README.md#building) and [generation notes](generation.md).
 
 ## The policy check
 

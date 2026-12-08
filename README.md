@@ -13,7 +13,7 @@
 ## An Isabelle/HOL Proof Checker for SMT
 
 iogos is the Isabelle/HOL counterpart of
-[Logos](https://github.com/cvc5/logos), the verified SMT proof checker
+[Logos](https://github.com/cvc5/logos), the SMT proof checker
 written in Lean. It holds an executable proof checker for the Cooperating Proof
 Calculus (CPC), together with the soundness scaffolding that a proof
 development about that checker starts from.
@@ -35,21 +35,20 @@ obligations are committed in `Cpc/`; the handwritten soundness development in
 
 ## Status
 
-The Isabelle backend is at its initial stage, and this repository inherits its
-boundaries. What arrives is:
+The Isabelle backend is at its initial stage. This repository generates:
 
-- an executable checker for the whole CPC signature, `Cpc_Checker.thy`;
-- one proof obligation per rule plus a soundness predicate, `Cpc_Spec.thy`;
+- an executable checker for the compiled CPC rules, `Cpc_Checker.thy`;
+- one proof obligation per compiled rule plus a soundness predicate, `Cpc_Spec.thy`;
 - the reader that turns a CPC proof file into the checker's input, in
   `Cpc/Runtime/`.
 
-The shape it arrives in, so that a claim about the build has a scale attached:
+The committed output, measured 2026-12-08:
 
 | | |
 | --- | --- |
 | `Cpc_Checker.thy` | 2.2 MB, 9,583 lines, one theory |
 | datatypes | 47 |
-| generated programs | 1,083 `primrec` |
+| `primrec` declarations | 1,083, including ordering keys and mutual-recursion groups |
 | proof rules | 616 |
 | lemmas in the checker | 1 |
 | `Cpc_Spec.thy` | 616 obligations, 1 lemma |
@@ -68,7 +67,7 @@ What is *not* here, and is future work:
 - **no soundness proof.** `Cpc_Spec` states obligations against a supplied
   interpretation; it does not discharge them and does not assert that the
   checker is sound.
-- **no SMT-LIB model semantics.** Logos has one (`Cpc/SmtModel.lean`). The
+- **no installed SMT-LIB model semantics.** Logos has SMT-LIB model semantics. The
   backend's experimental model emitter is preserved in the port, but the
   installer generates only the checker and its obligations. No model is
   installed for the obligations to be stated against.
@@ -84,10 +83,10 @@ the executable's acceptance, rejection, input errors and fuel exhaustion.
 
 ## Requirements
 
-- **Isabelle**, to build what is installed. Tested with **Isabelle2025-2**.
-  Nothing here needs Isabelle in order to *generate* or *install* a calculus --
-  only to build one.
-- **Python 3.9+, CMake, a C++17 compiler and the GMP development library**,
+- **Isabelle2025-2**, the version targeted by the build scripts and CI, to
+  build the committed theories. Generation and installation do not require
+  Isabelle.
+- **Python 3.9+, CMake 3.12+, a C++17 compiler and the GMP development library**,
   to regenerate the calculus. The installer fetches the pinned Ethos source
   automatically; an existing source tree can also be supplied. See
   [Receiving a generated calculus](#receiving-a-generated-calculus).
@@ -98,7 +97,16 @@ the executable's acceptance, rejection, input errors and fuel exhaustion.
 The scripts find Isabelle through `$ISABELLE`, then `isabelle` on `PATH`, then
 `~/isabelle/bin/isabelle`.
 
-For a fresh Linux installation (Ubuntu/Debian):
+For generation and its tests on Ubuntu/Debian, without installing Isabelle:
+
+```bash
+sudo apt-get install python3 cmake g++ libgmp-dev
+scripts/install.sh --check
+python3 test/generator.py
+```
+
+Building the command-line executable also requires Isabelle. To install the
+version the scripts target:
 
 ```bash
 sudo apt-get install python3 g++ libgmp-dev curl
@@ -132,6 +140,11 @@ The export uses `Cpc/Runtime/Compact_Cases.ML` to combine disjoint failure
 patterns before ML serialization. This avoids enumerating every unsuccessful
 constructor combination. Its finite-model regression checks run during the
 export; the generated CPC definitions are unchanged.
+
+The build measurements and executable tests in the next two paragraphs are
+historical, from before the 2026-12-07 generator migration. That migration
+verified generated output without rebuilding the theories or executable with
+Isabelle; see [generation checks](docs/generation.md#migration-comparison-2026-12-07).
 
 The first full `Cpc` build on the development machine took about 14 minutes
 with one build job and two ML threads. `/usr/bin/time` reported a maximum
@@ -251,12 +264,14 @@ the previously installed calculus untouched. On success it writes:
   from;
 - a `Cpc` line in `ROOTS`, added once, preserving the entries already there.
 
-Running it again replaces exactly those files. Everything else in
-`Cpc/Runtime/` is handwritten and is left alone, as is the whole of
+Running it again replaces the seven generated files listed above. Everything
+else in `Cpc/Runtime/` is handwritten and is left alone, as is the whole of
 `Cpc/Soundness/` -- see [Layout](#layout). **Nine files share
-`Cpc/Runtime/`, four of them installer-owned**, so check for the installation
-banner before editing one: `Cpc/ROOT` and `generate_syntax.py` are replaced
-without carrying it.
+`Cpc/Runtime/`, four of them installer-owned.** Edit their source templates in
+`plugins/isabelle_meta/` and regenerate; the
+[artifact table](docs/generation.md#generated-files) maps each output to its
+source. The theories and ML reader files carry an installation banner; `ROOT`,
+`syntax.json` and `generate_syntax.py` do not carry that banner.
 
 The generated theories contain no `sorry` and no termination axioms.
 
@@ -264,8 +279,10 @@ The generated theories contain no `sorry` and no termination axioms.
 
 The generated session is committed, exactly as Logos commits its generated
 Lean: it is what makes this repository readable and buildable without running
-the compiler. So a regeneration is a reviewable diff. Commit `Cpc/` and the
-`ROOTS` line together, and say in the message which CPC revision was compiled.
+the compiler. So a regeneration is a reviewable diff. Commit changed inputs,
+pins, templates and generated output together, including `ROOTS` if its
+registration changed. Say which input and compiler revisions were used; see
+[updating the inputs](docs/generation.md#updating-the-inputs).
 
 ## Layout
 
@@ -280,7 +297,7 @@ the compiler. So a regeneration is a reviewable diff. Commit `Cpc/` and the
 | `generator/` | maintained here | compiler build, pinned inputs and CPC configuration |
 | `scripts/` | by hand | generation, installation and build entry points |
 | `docs/` | by hand | notes, indexed in [`docs/README.md`](docs/README.md) |
-| `test/` | by hand | executable regression tests and CPC proof examples |
+| `test/` | by hand | generator and executable regressions, migration comparison fixtures and CPC proof examples |
 
 `Cpc/` contains one feature: the checker and the development of its soundness.
 The generated theories stay at its top level and the generated reader in
@@ -301,9 +318,11 @@ Common symbolic operators get word names, such as `Term_Op_eq` and
 `Term_Op_implies`. Other punctuation uses readable markers (`at_`, `dollar_`)
 or `_xhh` byte escapes. Numeric suffixes distinguish names that would otherwise
 collide; rule programs receive their names before helpers.
-Constructors carry their datatype's name (`CRule_contra`, `Term_Apply`), and
-signature symbols get `Term_Op_` abbreviations, which is what keeps a user
-operator named `Stuck` distinct from `Term_Stuck`.
+Constructors carry their datatype's name (`CCmd_step`, `Term_Apply`). Large
+enumerations are split into chunks; public rule names such as `CRule_contra`
+are abbreviations over those constructors. Signature symbols get `Term_Op_`
+abbreviations, which keeps a user operator named `Stuck` distinct from
+`Term_Stuck`.
 
 ### Running the checker
 
@@ -311,12 +330,13 @@ operator named `Stuck` distinct from `Term_Stuck`.
 check_refutation :: "nat => CArgList => CCmdList => bool"
 ```
 
-`check_refutation fuel assumptions commands` accepts exactly when the commands
-refute the assumptions. `fuel` bounds the *depth of program calls* rather than
-total work, and every generated program returns an option, so exhausting the
-budget propagates `None` -- it can never be mistaken for acceptance. The public
-checker accepts only `Some True`. EO evaluation failure is a separate outcome,
-`Some Term_Stuck`.
+`check_refutation fuel assumptions commands` runs the generated command
+interpreter and returns `True` only when `p_checker_is_refutation` returns
+`Some True`. `fuel` bounds the *depth of program calls* rather than total work.
+Generated programs return an option, so exhausting the budget propagates
+`None`, which cannot be mistaken for acceptance. EO evaluation failure is a
+separate outcome, `Some Term_Stuck` in term-valued programs. Relating acceptance
+to unsatisfiability requires the soundness development described below.
 
 A proof is a `CCmdList` of `CCmd_assume_push`, `CCmd_check_proven`, `CCmd_step`
 and `CCmd_step_pop` (under their encoded names), and closed goals are decided
@@ -357,8 +377,8 @@ the `L` of the Lean checker swapped for the `i` of the prover this one is
 written in. Logos is λόγος — reason, and the account you can give of it — which
 is what a proof checker is for, and this repository is the same account given
 in a different logic. The joke is that the two names differ by one letter
-because the two checkers differ by one prover: same calculus, same signature,
-same generator, different kernel.
+because the two checkers target different provers while sharing a calculus,
+signature and Eunoia compiler front end.
 
 It is a poor name to search for and an easy one to mistype, which is the
 argument against it. The argument for it is that anybody who knows what Logos
@@ -375,7 +395,7 @@ repository by machine.**
 
 **What the supervision does not cover.** Nobody vets the internal design, and
 no line of the generated checker in `Cpc/` has been read by a person — it is
-2.1 MB of machine-written Isabelle, committed because that is what makes this
+2.2 MB of machine-written Isabelle, committed because that is what makes this
 tree buildable, not because it has been reviewed. The claims this page makes
 about Ethos, Logos and cvc5 are read from those trees and are the reading of
 whoever did it, correctable by the repository they are about. The checks

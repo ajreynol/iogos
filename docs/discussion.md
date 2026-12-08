@@ -38,6 +38,9 @@ The topics below record the earlier arrangement, when the Isabelle backend and
 installer lived in Ethos's `ethosEoc3` branch. As of 2026-12-07 those components
 are maintained in this repository; see [generation notes](generation.md).
 Their original addressees and historical evidence are retained here.
+Counts, file sizes and upstream paths inside dated topics describe the version
+discussed at that time; the [README](../README.md#status) and
+[generation notes](generation.md) describe the current tree.
 
 ## D11 — the register's reason for our footing is not the reason our page gives
 

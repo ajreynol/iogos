@@ -25,7 +25,9 @@ checked to leave all seven generated artifacts byte-identical. The experimental
 model emitter and its template are retained in the backend, but no model pass
 is exposed by this installer.
 
-Run from a checkout with Python 3.9+, CMake, a C++17 compiler and GMP headers:
+Run from a checkout with Python 3.9+, CMake 3.12+, a C++17 compiler and GMP
+headers. The first run also needs network access to fetch the pinned Ethos
+archive; later runs reuse it under `build/deps/`:
 
 ```bash
 scripts/install.sh
@@ -37,24 +39,85 @@ The first command fetches the pinned public Ethos archive, builds the compiler
 and installs seven generated files. Subsequent builds are incremental. The
 second command regenerates into a temporary directory and compares all seven
 files and the `Cpc` registration in `ROOTS`. It exits 1 on drift, without
-changing installed files. All three commands work without Isabelle.
+changing installed files. The test command uses the already built generator.
+All three commands work without Isabelle.
 
-`--ethos-dir PATH` (or `ETHOS_DIR`) supplies an alternative upstream source
-tree. No generation output is written into that tree. `--signature`,
-`--semantics` and `--output-dir` support experiments; `--calc-name` and
-`--rules` support smaller sessions and require `--output-dir`. `--no-build`
-uses an existing generator, including its last configured templates.
+## Installer options
 
-On a compiler or input update, change the pin or snapshot and its provenance,
-regenerate, and inspect the theories and reader table together. The archived
-comparison fixture deliberately fails when output changes beyond the recorded
-migration; update it only after reviewing and documenting those differences.
+`scripts/install.sh --help` lists the supported command-line options. Relative
+paths supplied on the command line are resolved from the current directory;
+the defaults below are relative to the repository root.
+
+| Option | Default and behavior |
+| --- | --- |
+| `--check` | Compare generated output with the destination and report drift; write no installed files |
+| `--ethos-dir PATH` | Use `ETHOS_DIR` if set; otherwise fetch the pinned Ethos source. A named tree overrides the pin |
+| `--build-dir PATH` | `build/generator`, containing `iogos-eoc` and the configured resource copies |
+| `--jobs N` | The smaller of eight and the available CPU count; controls C++ build parallelism |
+| `--no-build` | Reuse the compiled generator and its last configured templates; use the corresponding Ethos source tree |
+| `--signature PATH` | `generator/defs/Cpc.eo`, whose SHA-256 is checked against `generator/inputs.json` |
+| `--semantics PATH` | `generator/defs/Cpc.eos`, supplying nil predicates and exclusions |
+| `--output-dir PATH` | Install into `Cpc/` if omitted; when supplied, write a standalone session there without registering it in `ROOTS` |
+| `--calc-name NAME` | `Cpc`; another name requires `--output-dir` |
+| `--rules NAME ...` | All eligible rules if omitted; selecting rules requires `--output-dir` |
+
+For example, generate a smaller session from the pinned CPC input:
+
+```bash
+scripts/install.sh --rules contra --calc-name CpcContra --output-dir build/contra
+```
+
+An alternative signature still uses the CPC configuration and calculus name
+unless those options are also supplied. Generation output is written into the
+build directory and the selected destination, never into a supplied Ethos tree.
+The old `BUILD_DIR`, `IOGOS_DIR` and `EOC_*` installer variables are not read.
+
+## Generated files
+
+The installer reads all generated artifacts before replacing installed files.
+A generation failure preserves the previous installation. Handwritten runtime
+files and the whole `Cpc/Soundness/` directory are preserved.
+
+| Installed file | Source (templates are under `plugins/isabelle_meta/`) |
+| --- | --- |
+| `Cpc/Cpc_Checker.thy` | `isabelle_meta_reduce.cpp` and `isabelle_meta.thy` |
+| `Cpc/Cpc_Spec.thy` | `isabelle_meta_reduce.cpp` and `isabelle_meta_spec.thy` |
+| `Cpc/Runtime/Parser.ML` | `isabelle_meta_parser.ML`, with generated helper names substituted |
+| `Cpc/Runtime/Sexp.ML` | `isabelle_meta_sexp.ML` |
+| `Cpc/Runtime/syntax.json` | `isabelle_meta_reduce.cpp` and `isabelle_meta_syntax.json` |
+| `Cpc/Runtime/generate_syntax.py` | `generate_syntax.py` |
+| `Cpc/ROOT` | Written by `scripts/generate.py` |
+
+The normal install also adds `Cpc` to `ROOTS` if absent, retaining existing
+registrations. Neither a standalone `--output-dir` run nor `--check` modifies
+that file. All templates are copied into the generator build during CMake
+configuration; omit `--no-build` after editing a template.
+
+## Updating the inputs
+
+For a compiler update, change `ethos.revision` in `generator/inputs.json` and
+run the installer without `--ethos-dir` or `ETHOS_DIR` overrides so it uses the
+new pin. For a CPC update, replace `generator/defs/Cpc.eo` and update its source
+repository, revision, original path and SHA-256 in the same JSON file. Keep
+`generator/defs/Cpc.eos` in step with any intended configuration changes.
+
+Regenerate and run `scripts/install.sh --check` and `python3 test/generator.py`.
+Inspect the theories and reader table together and update the measured counts
+in the README and these notes when they change. The archived comparison fixture
+deliberately fails when output changes beyond the recorded migration; revise
+it only after reviewing and documenting the new differences. Commit input and
+pin changes together with the generated files and any reviewed fixture updates.
+
+The pins are exact commits, not branch names. Normal regeneration uses only
+the inputs recorded here; it does not inspect sibling checkouts or follow
+upstream branch tips.
 
 ## Migration comparison, 2026-12-07
 
-All nine files in `plugins/isabelle_meta/` were copied from the archived
-revision above. The only source adjustment was the include path for
-`meta_reduce_plugin.h`; theory generation and reader behavior were preserved.
+The nine backend source and template files in `plugins/isabelle_meta/` were
+copied from the archived revision above. The only source adjustment was the
+include path for `meta_reduce_plugin.h`; theory generation and reader behavior
+were preserved.
 Ethos's notices and author list are retained beside the port. The flattened CPC
 input's source and notices are recorded under `generator/defs/`.
 

@@ -12,8 +12,9 @@ text \<open>
   Nothing is proven here yet. What \<^verbatim>\<open>Cpc_Spec\<close> supplies is the
   starting point rather than the result: an obligation per rule, stated against
   a \<^verbatim>\<open>valid\<close> predicate it leaves as a parameter, and
-  \<^verbatim>\<open>checker_sound_for\<close>, which says what discharging them all would
-  amount to. Neither asserts that the checker is sound.
+  \<^verbatim>\<open>checker_sound_for\<close>, a separate predicate for whole-checker
+  soundness. Discharging the rule obligations alone does not establish that
+  predicate. Neither asserts that the checker is sound.
 
   Two things are needed before an obligation can be stated, let alone proven,
   and the first is not a proof at all:
@@ -22,10 +23,10 @@ text \<open>
       what an SMT-LIB term means, independent of the checker, which is what
       supplies \<^verbatim>\<open>valid\<close> and what \<^verbatim>\<open>unsatisfiable\<close> in
       \<^verbatim>\<open>checker_sound_for\<close> ranges over. The Lean checker Logos has
-      one, \<^verbatim>\<open>Cpc/SmtModel.lean\<close>, compiled from the same
-      Eunoia semantics by the \<^verbatim>\<open>model-smt\<close> stage. The
-      Isabelle backend does not consume that stage yet, so there is as yet
-      nothing here for an obligation to be about.
+      model semantics generated through the \<^verbatim>\<open>model-smt\<close> stage.
+      The Isabelle backend retains an experimental model emitter, but this
+      repository's installer publishes only the checker and its obligations.
+      No interpretation is installed here yet.
 
     \<^item> the premises each rule holds under. An obligation as generated is
       unconditional in its arguments; a rule that is sound only for
